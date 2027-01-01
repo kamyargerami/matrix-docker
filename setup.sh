@@ -28,6 +28,16 @@ if [ -z "$PG_PASS" ]; then
     exit 1
 fi
 
+# Pick docker compose (v2 plugin) when available, else the old docker-compose binary.
+if docker compose version >/dev/null 2>&1; then
+    COMPOSE="docker compose"
+elif command -v docker-compose >/dev/null 2>&1; then
+    COMPOSE="docker-compose"
+else
+    echo -e "${RED}Error: Neither 'docker compose' nor 'docker-compose' was found.${NC}"
+    exit 1
+fi
+
 echo -e "${CYAN}🚀 Starting Matrix Deployment for $DOMAIN...${NC}"
 
 cd matrix || exit
@@ -56,7 +66,7 @@ source .env
 # 2. Prevent Reinstall
 if [ -f "$SYNAPSE_CONF" ]; then
     echo -e "${RED}🛑 Error: An existing installation was detected at $SYNAPSE_CONF${NC}"
-    echo -e "${YELLOW}To reinstall, please remove the docker volumes first: docker-compose down -v${NC}"
+    echo -e "${YELLOW}To reinstall, please remove the docker volumes first: $COMPOSE down -v${NC}"
     exit 1
 fi
 
@@ -120,10 +130,10 @@ docker run --rm \
 
 # 5. Initial Run to initialize volumes/configs
 echo -e "${YELLOW}--- Initializing docker volumes ---${NC}"
-docker-compose up -d
+$COMPOSE up -d
 echo -e "${YELLOW}--- Wait 20 seconds ---${NC}"
 sleep 20
-docker-compose stop
+$COMPOSE stop
 
 # 6. Patch Nginx Configuration
 echo -e "${GREEN}--- Patching Nginx config ---${NC}"
@@ -203,7 +213,7 @@ sudo sed -i '1a\  "element_call": {\n    "use_exclusively": true\n  },' $ELEMENT
 
 # 9. Final Start
 echo -e "${CYAN}--- Finalizing Deployment ---${NC}"
-docker-compose up -d
+$COMPOSE up -d
 
 echo -e "\n-------------------------------------------------------"
 echo -e "${GREEN}✅ Deployment Complete!${NC}"
@@ -211,7 +221,7 @@ echo -e "Main Domain:   ${YELLOW}$DOMAIN${NC}"
 echo -e "Element Web:   ${CYAN}https://web.$DOMAIN${NC}"
 echo -e "Homeserver:    ${CYAN}https://matrix.$DOMAIN${NC}"
 echo -e "Calls/SFU:     ${CYAN}wss://rtc.$DOMAIN${NC}"
-echo -e "Logs:          ${YELLOW}docker-compose -f matrix/docker-compose.yml logs -f${NC}"
+echo -e "Logs:          ${YELLOW}$COMPOSE -f matrix/docker-compose.yml logs -f${NC}"
 echo -e "Add admin (wait a minute before run it):  ${YELLOW}docker exec -it matrix_synapse_1 register_new_matrix_user -c /data/homeserver.yaml http://localhost:8008${NC}"
 echo -e "${YELLOW}Open UDP 50100-50200 and TCP 7881 on your firewall for calls.${NC}"
 echo -e "-------------------------------------------------------\n"

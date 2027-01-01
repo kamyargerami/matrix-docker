@@ -66,7 +66,7 @@ source .env
 # 2. Prevent Reinstall
 if [ -f "$SYNAPSE_CONF" ]; then
     echo -e "${RED}🛑 Error: An existing installation was detected at $SYNAPSE_CONF${NC}"
-    echo -e "${YELLOW}To reinstall, please remove the docker volumes first: $COMPOSE -f matrix/docker-compose.yml down -v${NC}"
+    echo -e "${YELLOW}To reinstall, please remove the docker volumes first: $COMPOSE -f matrix/docker-compose.yml down -v ; rm matrix/data/* -R ${NC}"
     exit 1
 fi
 

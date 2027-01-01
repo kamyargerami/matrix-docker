@@ -82,7 +82,7 @@ UDP 50100-50200   LiveKit media
 # Automatic Installation
 You can simply setup the matrix with all dependencies using below command: (We recommend using Ubuntu server for high compatibility)
 ```shell
-sudo bash setup.sh <your-domain.com> <your-server-ip>
+sudo bash setup.sh <your-domain.com>
 ```
 
 The script asks for the PostgreSQL password on the terminal. It is not passed as a command-line argument, so it does not show in `ps` or shell history.

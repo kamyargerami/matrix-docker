@@ -8,12 +8,11 @@ RED='\033[0;31m'
 NC='\033[0m' # No Color
 
 DOMAIN=$1
-SERVER_IP=$2
 
-# Usage: sudo ./setup.sh <domain> <server_ip>
-if [ -z "$DOMAIN" ] || [ -z "$SERVER_IP" ]; then
+# Usage: sudo ./setup.sh <domain>
+if [ -z "$DOMAIN" ]; then
     echo -e "${RED}Error: Missing parameters.${NC}"
-    echo "Usage: sudo $0 <your-domain.com> <your-server-ip>"
+    echo "Usage: sudo $0 <your-domain.com>"
     exit 1
 fi
 
@@ -29,7 +28,7 @@ if [ -z "$PG_PASS" ]; then
     exit 1
 fi
 
-echo -e "${CYAN}🚀 Starting Matrix Deployment for $DOMAIN ($SERVER_IP)...${NC}"
+echo -e "${CYAN}🚀 Starting Matrix Deployment for $DOMAIN...${NC}"
 
 cd matrix || exit
 cp .env.example .env

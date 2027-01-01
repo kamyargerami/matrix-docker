@@ -18,7 +18,7 @@ fi
 
 # Read the PostgreSQL password from the terminal so it does not appear in `ps` or shell history.
 if [ -t 0 ]; then
-    read -rsp "PostgreSQL password: " PG_PASS
+    read -rsp "Choose your PostgreSQL password: " PG_PASS
     echo
 else
     read -r PG_PASS

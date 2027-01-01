@@ -74,20 +74,16 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.livekit.entrypoints=websecure
-      - traefik.http.routers.livekit.rule=Host(`matrix.${DOMAIN}`) && PathPrefix(`/livekit/sfu`)
-      - traefik.http.routers.livekit.priority=100
-      - traefik.http.routers.livekit.middlewares=livekit-strip
+      - traefik.http.routers.livekit.rule=Host(`rtc.${DOMAIN}`)
       - traefik.http.routers.livekit.tls=true
       - traefik.http.routers.livekit.tls.certresolver=letls
-      - traefik.http.routers.livekit.service=livekit
-      - traefik.http.middlewares.livekit-strip.stripprefix.prefixes=/livekit/sfu
       - traefik.http.services.livekit.loadbalancer.server.port=7880
 
   lk-jwt-service:
     image: "ghcr.io/element-hq/lk-jwt-service:${LK_JWT_VERSION}"
     restart: unless-stopped
     environment:
-      - LIVEKIT_URL=wss://matrix.${DOMAIN}/livekit/sfu
+      - LIVEKIT_URL=wss://rtc.${DOMAIN}
       - LIVEKIT_KEY=lk-jwt-service
       - LIVEKIT_SECRET_FROM_FILE=/run/rtc/secrets/livekit_secret
       - LIVEKIT_HS_SERVER_NAME=${DOMAIN}

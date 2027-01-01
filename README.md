@@ -23,17 +23,52 @@ Calls use MatrixRTC with Element Call and LiveKit. Coturn is not used and not ne
 - Synapse 1.167 or newer, and lk-jwt-service 0.11 or newer (see `.env.example`)
 
 # Setup DNS records
-You need to have a domain; and you need to add three subdomains (A record) to it.
+You need to have a domain; and you need to add four subdomains (A record) to it.
 
 ```
 example.com
 matrix.example.com
 web.example.com
+rtc.example.com
 ```
 
-LiveKit is served on `matrix.example.com` under the `/livekit/sfu` path. No extra DNS record is needed.
+- Every record must point to your server IP.
+- `rtc.example.com` must always be **DNS only**. It serves LiveKit, and a CDN cannot proxy its media ports. Never put `rtc.example.com` behind a CDN.
+- `example.com`, `matrix.example.com` and `web.example.com` can be **DNS only**, or behind a CDN like Cloudflare. See [Setup with a CDN](#setup-with-a-cdn).
+
+LiveKit is served on `rtc.example.com`. No extra path is needed.
 
 lk-jwt-service has no public URL. Only Synapse talks to it on the internal Docker network.
+
+# Setup with a CDN
+
+You can put `example.com`, `matrix.example.com` and `web.example.com` behind Cloudflare (or another CDN), as long as the DNS records work as below.
+
+| Record | Proxy | Why |
+| --- | --- | --- |
+| `example.com` | On | Only HTTP: well-known files |
+| `web.example.com` | On | Only HTTP: Element Web |
+| `matrix.example.com` | On | HTTP and WebSocket only |
+| `rtc.example.com` | **Off (DNS only)** | LiveKit uses TCP 7881 and UDP 50100-50200. A CDN does not proxy these ports. |
+
+If the whole stack was installed without a CDN, you can turn the proxy on later for these three records. No change is needed in the compose file or in `homeserver.yaml`.
+
+## Cloudflare steps
+
+1. In **DNS > Records**, set `rtc` to **DNS only** (grey cloud). Set `example.com`, `matrix` and `web` to **Proxied** (orange cloud).
+2. In **SSL/TLS > Overview**, set the mode to **Full (strict)**. This lets Traefik get and use its Let's Encrypt certificate.
+3. In **Security > Bots**, turn **Bot Fight Mode** off. It can block Matrix federation and server-to-server requests.
+4. In **Security > WAF**, make sure no rule blocks or challenges `/_matrix/` paths. Federation servers do not run JavaScript and cannot pass a challenge.
+5. Keep port 80 open on the server. Let's Encrypt uses the HTTP challenge, and Cloudflare passes it to Traefik.
+6. Keep the firewall ports open on the `rtc` server side too: TCP 7881 and UDP 50100-50200.
+
+## Limits and risks
+
+- **Federation**: Synapse is reached through Cloudflare. Some homeservers or Cloudflare rules can block federation requests. If federation fails, test with the `matrix` record set to DNS only.
+- **Uploads**: the Cloudflare free plan limits request bodies to 100 MB. Large file uploads to Matrix fail above this limit. The limit is per plan; check your plan.
+- **Client IP**: Synapse sees the Cloudflare IP, not the real user IP. Rate limits and logs are less accurate.
+- **Calls**: call signalling goes through `matrix.example.com` over WebSocket, which Cloudflare supports. Media goes directly to `rtc.example.com`.
+- **Let's Encrypt**: if the certificate request fails after you turn on the proxy, set the three records back to DNS only for a few minutes, then turn the proxy on again.
 
 # Open firewall ports
 LiveKit sends media over UDP and TCP. Traefik cannot proxy this traffic.
@@ -205,7 +240,7 @@ rc_delayed_event_mgmt:
 matrix_rtc:
   transports:
     - type: m.livekit
-      url: wss://matrix.example.com/livekit/sfu
+      url: wss://rtc.example.com
   advertise_msc4195_stable: true
 ```
 
@@ -268,7 +303,8 @@ docker exec -it matrix_synapse_1 register_new_matrix_user -c /data/homeserver.ya
     - https://federationtester.matrix.org/
 4. You can log in to your Element client at `https://web.example.com`
 5. Start a call between two users. Check that both users see and hear each other.
-6. Check that `lk-jwt-service` is healthy and has no public route:
+6. Check that `https://rtc.example.com` answers (LiveKit needs HTTPS for the WebSocket URL).
+7. Check that `lk-jwt-service` is healthy and has no public route:
     - `docker compose -f matrix/docker-compose.yml ps` shows `lk-jwt-service` as `healthy`
     - `https://matrix.example.com/livekit/jwt/healthz` returns `404`
 

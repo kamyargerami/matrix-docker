@@ -189,7 +189,7 @@ rc_delayed_event_mgmt:
 matrix_rtc:
   transports:
     - type: m.livekit
-      url: wss://matrix.$DOMAIN/livekit/sfu
+      url: wss://rtc.$DOMAIN
   advertise_msc4195_stable: true
 
 enable_registration: true
@@ -211,7 +211,7 @@ echo -e "${GREEN}✅ Deployment Complete!${NC}"
 echo -e "Main Domain:   ${YELLOW}$DOMAIN${NC}"
 echo -e "Element Web:   ${CYAN}https://web.$DOMAIN${NC}"
 echo -e "Homeserver:    ${CYAN}https://matrix.$DOMAIN${NC}"
-echo -e "Calls/SFU:     ${CYAN}wss://matrix.$DOMAIN/livekit/sfu${NC}"
+echo -e "Calls/SFU:     ${CYAN}wss://rtc.$DOMAIN${NC}"
 echo -e "Logs:          ${YELLOW}docker-compose -f matrix/docker-compose.yml logs -f${NC}"
 echo -e "Add admin (wait a minute before run it):  ${YELLOW}docker exec -it matrix_synapse_1 register_new_matrix_user -c /data/homeserver.yaml http://localhost:8008${NC}"
 echo -e "${YELLOW}Open UDP 50100-50200 and TCP 7881 on your firewall for calls.${NC}"

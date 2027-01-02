@@ -1,5 +1,3 @@
-version: '3'
-
 services:
   traefik:
     image: "traefik:${TRAEFIK_VERSION}"
@@ -42,6 +40,7 @@ services:
       - SYNAPSE_CONFIG_PATH=/data/homeserver.yaml
     volumes:
       - synapse_data:/data
+      - rtc_data:/data/rtc:ro
     depends_on:
       - synapse_db
     labels:
@@ -61,15 +60,36 @@ services:
     volumes:
       - synapse_db_data:/var/lib/postgresql/data
 
-  coturn:
-    image: "instrumentisto/coturn:${COTURN_VERSION}"
-    restart: "unless-stopped"
+  livekit:
+    image: "docker.io/livekit/livekit-server:${LIVEKIT_VERSION}"
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit/livekit.yaml"]
     volumes:
-      - coturn:/etc/coturn
+      - rtc_data:/etc/livekit:ro
     ports:
-      - "49160-49200:49160-49200/udp"
-      - "3478:3478"
-      - "5349:5349"
+      - "7881:7881/tcp"
+      - "50100-50200:50100-50200/udp"
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.livekit.entrypoints=websecure
+      - traefik.http.routers.livekit.rule=Host(`rtc.${DOMAIN}`)
+      - traefik.http.routers.livekit.tls=true
+      - traefik.http.routers.livekit.tls.certresolver=letls
+      - traefik.http.services.livekit.loadbalancer.server.port=7880
+
+  lk-jwt-service:
+    image: "ghcr.io/element-hq/lk-jwt-service:${LK_JWT_VERSION}"
+    restart: unless-stopped
+    environment:
+      - LIVEKIT_URL=wss://rtc.${DOMAIN}
+      - LIVEKIT_KEY=lk-jwt-service
+      - LIVEKIT_SECRET_FROM_FILE=/run/rtc/secrets/livekit_secret
+      - LIVEKIT_HS_SERVER_NAME=${DOMAIN}
+      - LIVEKIT_AS_REGISTRATION_FILE=/run/rtc/secrets/lk-jwt-service-registration.yaml
+      - LIVEKIT_CS_API_URL_OVERRIDES=${DOMAIN}=http://synapse:8008
+    volumes:
+      - rtc_data:/run/rtc:ro
+    # No Traefik labels: only Synapse talks to this service on the internal Docker network.
 
   element:
     image: "vectorim/element-web:${ELEMENT_VERSION}"
@@ -84,9 +104,40 @@ services:
       - traefik.http.routers.element.tls.certresolver=letls
       - traefik.http.services.element.loadbalancer.server.port=80
 volumes:
+  # Device paths are relative to this compose file, so everything stays inside the project folder.
+  rtc_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ../data/matrix-rtc
   traefik_certs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ../data/traefik_certs
   nginx_conf:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ../data/nginx_conf
   synapse_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ../data/synapse_data
   synapse_db_data:
-  coturn:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ../data/synapse_db_data
   element:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ../data/element
